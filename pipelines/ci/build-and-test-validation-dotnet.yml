@@ -1,0 +1,57 @@
+name: Build and Test Validation .NET
+
+on: 
+  workflow_call:
+    inputs:
+      solution:
+        description: Path to the sln file
+        required: true
+        type: string
+
+      dotnet-version:
+        description: .NET SDK version
+        required: true
+        type: string
+
+      configuration:
+        description: Build configuration
+        required: false
+        type: string
+        default: Release
+
+permissions:
+  contents: read
+
+jobs:
+  validation:
+    name: Build and Test Validation
+    runs-on: ubuntu-latest
+
+    env:
+      SOLUTION: ${{ inputs.solution }}
+      CONFIGURATION: ${{ inputs.configuration }}
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ inputs.dotnet-version }}
+
+      - name: Restore dependencies
+        run: dotnet restore "$SOLUTION"
+
+      - name: Build solution
+        run: |
+          dotnet build "$SOLUTION" \
+            --configuration "$CONFIGURATION" \
+            --no-restore
+
+      - name: Run Tests
+        run: |
+          dotnet test "$SOLUTION" \
+            --configuration "$CONFIGURATION" \
+            --no-build 
+
