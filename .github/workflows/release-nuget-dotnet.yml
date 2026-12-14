@@ -1,0 +1,87 @@
+name: Release NuGet Package .NET
+
+on:
+  workflow_call:
+    inputs:
+      solution:
+        description: Path to the solution file
+        required: true
+        type: string
+
+      project:
+        description: Path to the package project
+        required: true
+        type: string
+
+      dotnet-version:
+        description: Required .NET SDK version
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  release:
+    name: Release NuGet Package
+    runs-on: ubuntu-latest
+
+    env:
+      SOLUTION: ${{ inputs.solution }}
+      PROJECT: ${{ inputs.project }}
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ inputs.dotnet-version }}
+
+      - name: Determine Package Version
+        run: |
+          if [[ "$GITHUB_REF_TYPE" != "tag" ]]; then
+            echo "Release requires a Git tag"
+            exit 1
+          fi
+
+          VERSION="${GITHUB_REF_NAME#v}"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Restore Dependencies
+        run: dotnet restore "$SOLUTION"
+
+      - name: Build Solution
+        run: |
+          dotnet build "$SOLUTION" \
+            --configuration Release \
+            --no-restore \
+            -p:Version="$VERSION"
+
+      - name: Run Tests
+        run: |
+          dotnet test "$SOLUTION" \
+            --configuration Release \
+            --no-build
+
+      - name: Pack NuGet
+        run: |
+          dotnet pack "$PROJECT" \
+            --configuration Release \
+            --no-build \
+            --output ./artifacts \
+            -p:PackageVersion="$VERSION"
+
+      - name: Validate Package
+        run: |
+          unzip -t artifacts/*.nupkg
+
+      - name: Publish NuGet Package
+        env:
+          NUGET_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          dotnet nuget push "artifacts/*.nupkg" \
+            --source "https://nuget.pkg.github.com/${GITHUB_REPOSITORY_OWNER}/index.json" \
+            --api-key "$NUGET_AUTH_TOKEN"
