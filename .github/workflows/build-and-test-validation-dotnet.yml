@@ -19,6 +19,12 @@ on:
         type: string
         default: Release
 
+      coverage-threshold:
+        description: Minimum threshold gate for code coverage
+        required: false
+        type: number
+        default: 80
+
     secrets:
       GITLEAKS_LICENSE:
         description: Optional Gitleaks license key for organization repositories
@@ -54,11 +60,35 @@ jobs:
             --configuration "$CONFIGURATION" \
             --no-restore
 
-      - name: Run Tests
+      - name: Run Tests with coverage
         run: |
           dotnet test "$SOLUTION" \
             --configuration "$CONFIGURATION" \
-            --no-build
+            --no-build \
+            --collect:"XPlat Code Coverage" \
+            --results-directory "$GITHUB_WORKSPACE/TestResults"
+
+      - name: Install ReportGenerator
+        run: dotnet tool install dotnet-reportgenerator-globaltool --tool-path "$RUNNER_TEMP/tools"
+
+      - name: Validate Solution Coverage
+        env:
+          COVERAGE_THRESHOLD: ${{ inputs.coverage-threshold }}
+        run: |
+          "$RUNNER_TEMP/tools/reportgenerator" \
+            "-reports:TestResults/**/coverage.cobertura.xml" \
+            "-targetdir:CoverageReport" \
+            "-reporttypes:Html;Cobertura;MarkdownSummaryGithub" \
+            "--minimumCoverageThresholds:lineCoverage=$COVERAGE_THRESHOLD"
+
+      - name: Upload Coverage Results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-results
+          path: |
+            TestResults/
+            CoverageReport/
       
   format-scan:
     name: .NET format scan
