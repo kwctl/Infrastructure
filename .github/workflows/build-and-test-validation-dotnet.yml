@@ -55,7 +55,7 @@ jobs:
             --configuration "$CONFIGURATION" \
             --no-build
 
-  semgrep-sca-scan:
+  gitleaks-secret-scan:
     name: Gitleaks secret scan
     runs-on: ubuntu-latest
 
@@ -69,11 +69,62 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Setup gitleaks   
+      - name: Run Gitleaks
         uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_NOTIFY_USER_LIST: "@kwctl" 
           GITLEAKS_ENABLE_COMMENTS: true
           GITLEAKS_ENABLE_SUMMARY: true
+
+  sast-scan:
+    name: Semgrep SAST scan
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    container:
+      image: semgrep/semgrep
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+
+      - name: Run Semgrep
+        run: >
+          semgrep scan
+          --config auto
+          --error
+          --exclude-rule yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
+
+  sca-scan:
+    name: Trivy SCA 
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout code 
+        uses: actions/checkout@v4 
+
+      - name: Run Trivy vulnerability scanner in repo mode
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: 'fs'
+          scan-ref: "."
+          scanners: "vuln"
+          trivy-config: .github/config/trivy.yaml
+          ignore-unfixed: true
+          version: v0.74.0
+          output: 'trivy-results.json'
+          severity: 'CRITICAL'
+      
+      - name: Upload SCA result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-results
+          path: trivy-results.json
 
