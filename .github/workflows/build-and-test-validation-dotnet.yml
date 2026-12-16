@@ -19,6 +19,11 @@ on:
         type: string
         default: Release
 
+    secrets:
+      GITLEAKS_LICENSE:
+        description: Optional Gitleaks license key for organization repositories
+        required: false
+
 permissions:
   contents: read
 
@@ -73,6 +78,7 @@ jobs:
         uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
           GITLEAKS_NOTIFY_USER_LIST: "@kwctl" 
           GITLEAKS_ENABLE_COMMENTS: true
           GITLEAKS_ENABLE_SUMMARY: true
