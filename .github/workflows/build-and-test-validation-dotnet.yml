@@ -59,6 +59,25 @@ jobs:
           dotnet test "$SOLUTION" \
             --configuration "$CONFIGURATION" \
             --no-build
+      
+  format-scan:
+    name: .NET format scan
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+      
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ inputs.dotnet-version}}
+
+      - name: Run dotnet format
+        env:
+          SOLUTION: ${{ inputs.solution }}
+        run: dotnet format "$SOLUTION" --verify-no-changes
+
 
   gitleaks-secret-scan:
     name: Gitleaks secret scan
@@ -115,18 +134,23 @@ jobs:
       - name: Checkout code 
         uses: actions/checkout@v4 
 
+      - name: Checkout shared Trivy configuration
+        uses: actions/checkout@v4
+        with:
+          repository: kwctl/Infrastructure
+          ref: main
+          path: .infrastructure
+          sparse-checkout: .github/config
+          persist-credentials: false
+
       - name: Run Trivy vulnerability scanner in repo mode
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: 'fs'
           scan-ref: "."
-          scanners: "vuln"
-          trivy-config: .github/config/trivy.yaml
-          ignore-unfixed: true
+          trivy-config: .infrastructure/.github/config/trivy.yaml
           version: v0.74.0
-          output: 'trivy-results.json'
-          severity: 'CRITICAL'
-      
+
       - name: Upload SCA result
         if: always()
         uses: actions/upload-artifact@v4

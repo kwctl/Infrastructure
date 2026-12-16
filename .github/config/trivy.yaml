@@ -1,0 +1,15 @@
+# Shared vulnerability scan policy for repositories using the .NET workflow.
+format: json
+output: trivy-results.json
+exit-code: 1
+
+severity:
+  - CRITICAL
+  - HIGH
+
+scan:
+  scanners:
+    - vuln
+
+vulnerability:
+  ignore-unfixed: true
