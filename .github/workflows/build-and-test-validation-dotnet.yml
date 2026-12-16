@@ -59,6 +59,25 @@ jobs:
           dotnet test "$SOLUTION" \
             --configuration "$CONFIGURATION" \
             --no-build
+      
+  format-scan:
+    name: .NET format scan
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+      
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ inputs.dotnet-version}}
+
+      - name: Run dotnet format
+        env:
+          Solution: ${{ inputs.solution }}
+        run: dotnet format "$SOLUTION" --verify-no-changes
+
 
   gitleaks-secret-scan:
     name: Gitleaks secret scan
