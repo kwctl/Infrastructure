@@ -154,37 +154,24 @@ jobs:
           --exclude-rule yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
 
   sca-scan:
-    name: Trivy SCA 
+    name: Trivy SCA
     runs-on: ubuntu-latest
 
     permissions:
       contents: read
 
     steps:
-      - name: Checkout code 
-        uses: actions/checkout@v4 
-
-      - name: Checkout shared Trivy configuration
-        uses: actions/checkout@v4
+      - name: Checkout code
+        uses: actions/checkout@v6
         with:
-          repository: kwctl/Infrastructure
-          ref: main
-          path: .infrastructure
-          sparse-checkout: .github/config
           persist-credentials: false
 
-      - name: Run Trivy vulnerability scanner in repo mode
-        uses: aquasecurity/trivy-action@v0.36.0
-        with:
-          scan-type: 'fs'
-          scan-ref: "."
-          trivy-config: .infrastructure/.github/config/trivy.yaml
-          version: v0.74.0
+      - name: Run Trivy SCA
+        uses: kwctl/Infrastructure/.github/actions/trivy@main
 
       - name: Upload SCA result
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: trivy-results
           path: trivy-results.json
-

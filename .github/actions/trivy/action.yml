@@ -1,0 +1,12 @@
+name: Trivy SCA
+description: Scan the checked-out repository with the shared Trivy policy
+runs:
+  using: composite
+  steps:
+    - name: Run Trivy vulnerability scanner
+      uses: aquasecurity/trivy-action@v0.36.0
+      with:
+        scan-type: fs
+        scan-ref: '.'
+        trivy-config: ${{ github.action_path }}/../../config/trivy.yaml
+        version: v0.74.0
