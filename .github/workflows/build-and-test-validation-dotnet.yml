@@ -94,6 +94,10 @@ jobs:
     name: Roslyn code quality analysis
     runs-on: ubuntu-latest
 
+    permissions:
+      contents: read
+      pull-requests: write
+
     env:
       SOLUTION: ${{ inputs.solution }}
       CONFIGURATION: ${{ inputs.configuration }}
@@ -141,6 +145,52 @@ jobs:
             -p:AnalysisLevel=latest-recommended \
             -consoleloggerparameters:NoSummary \
             2>&1 | tee roslyn-analysis.log
+
+      - name: Setup reviewdog
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && hashFiles('roslyn-analysis.log') != '' }}
+        uses: reviewdog/action-setup@d8edfce3dd5e1ec6978745e801f9c50b5ef80252 # v1.4.0
+        with:
+          reviewdog_version: v0.21.3
+
+      - name: Post Roslyn review comments
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && hashFiles('roslyn-analysis.log') != '' }}
+        env:
+          REVIEWDOG_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -o pipefail
+          python3 - <<'PY' | reviewdog -f=rdjson -name="Roslyn" -reporter=github-pr-review -filter-mode=added -fail-level=none
+          import json
+          import os
+          import pathlib
+          import re
+
+          workspace = pathlib.Path(os.environ["GITHUB_WORKSPACE"]).resolve()
+          pattern = re.compile(r"^\s*(.+?)\((\d+),(\d+)\):\s*(warning|error)\s+([A-Za-z]+\d+):\s*(.*?)(?:\s+\[.*\])?$")
+          diagnostics = []
+          seen = set()
+          with open("roslyn-analysis.log", encoding="utf-8", errors="replace") as log:
+              for line in log:
+                  match = pattern.match(line.rstrip())
+                  if not match:
+                      continue
+                  filename, row, column, severity, code, message = match.groups()
+                  path = pathlib.Path(filename)
+                  try:
+                      relative = (path if path.is_absolute() else workspace / path).resolve().relative_to(workspace)
+                  except ValueError:
+                      continue
+                  key = (str(relative), row, column, code, message)
+                  if key in seen:
+                      continue
+                  seen.add(key)
+                  diagnostics.append({
+                      "message": message,
+                      "location": {"path": relative.as_posix(), "range": {"start": {"line": int(row), "column": int(column)}}},
+                      "severity": severity.upper(),
+                      "code": {"value": code},
+                  })
+          print(json.dumps({"source": {"name": "Roslyn"}, "diagnostics": diagnostics}))
+          PY
 
       - name: Upload analysis results
         if: always()
